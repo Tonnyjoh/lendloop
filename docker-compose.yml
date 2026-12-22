@@ -1,0 +1,18 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.17
+    # Host networking (Linux) lets n8n reach the local Convex backend on 127.0.0.1.
+    # On macOS or Windows: publish "127.0.0.1:5678:5678" and set CONVEX_SITE_URL to http://host.docker.internal:3211.
+    network_mode: host
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set it in .env}
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:-http://127.0.0.1:3211}
+      N8N_LISTEN_ADDRESS: 127.0.0.1
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      CODE_ENABLE_STDOUT: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/workflows:ro
+volumes:
+  n8n_data:

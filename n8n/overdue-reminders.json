@@ -1,0 +1,167 @@
+{
+  "id": "lendloopOverdue1",
+  "name": "LendLoop overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "id": "lendloopOverdue1-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Every day at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lendloopOverdue1-1",
+      "position": [
+        240,
+        0
+      ],
+      "name": "Sign request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst mac = (ts, body) => crypto.createHmac('sha256', $env.WEBHOOK_SECRET).update(ts + '.' + body).digest('hex');\nconst ts = String(Date.now());\nreturn [{ json: { ts, signature: mac(ts, '') } }];"
+      }
+    },
+    {
+      "id": "lendloopOverdue1-2",
+      "position": [
+        480,
+        0
+      ],
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "url": "={{ $env.CONVEX_SITE_URL }}/overdue",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "x-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "lendloopOverdue1-3",
+      "position": [
+        720,
+        0
+      ],
+      "name": "Remind borrowers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst mac = (ts, body) => crypto.createHmac('sha256', $env.WEBHOOK_SECRET).update(ts + '.' + body).digest('hex');\nreturn $input.first().json.loans.map((l) => {\n  // Replace this log with an Email, Slack or Discord node.\n  console.log(`To ${l.email}: \"${l.toolName}\" was due on ${l.end}`);\n  const body = JSON.stringify({ loanId: l.loanId });\n  const ts = String(Date.now());\n  return { json: { body, ts, signature: mac(ts, body) } };\n});"
+      }
+    },
+    {
+      "id": "lendloopOverdue1-4",
+      "position": [
+        960,
+        0
+      ],
+      "name": "Record reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/reminded",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "x-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 9": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Remind borrowers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remind borrowers": {
+      "main": [
+        [
+          {
+            "node": "Record reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors01"
+  }
+}

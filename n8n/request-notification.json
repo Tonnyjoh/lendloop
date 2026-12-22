@@ -1,0 +1,80 @@
+{
+  "id": "lendloopNotify01",
+  "name": "LendLoop request notification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "lendloopNotify01-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "loan-events",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "loan-events",
+        "responseMode": "lastNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "lendloopNotify01-1",
+      "position": [
+        240,
+        0
+      ],
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst mac = (ts, body) => crypto.createHmac('sha256', $env.WEBHOOK_SECRET).update(ts + '.' + body).digest('hex');\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst { 'x-timestamp': ts, 'x-signature': sig = '' } = $input.first().json.headers;\nconst expected = mac(ts, raw);\nif (!(Math.abs(Date.now() - Number(ts)) < 300000) || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {\n  throw new Error('Invalid webhook signature');\n}\nreturn [{ json: JSON.parse(raw) }];"
+      }
+    },
+    {
+      "id": "lendloopNotify01-2",
+      "position": [
+        480,
+        0
+      ],
+      "name": "Mock notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\nconst seen = $getWorkflowStaticData('global');\nseen.ids ??= [];\nif (seen.ids.includes(e.eventId)) return [{ json: { duplicate: e.eventId } }];\nseen.ids = [...seen.ids.slice(-499), e.eventId];\n// Replace this log with an Email, Slack or Discord node (credentials stay in n8n).\nconst message = `To ${e.email}: request for \"${e.toolName}\" (${e.start} to ${e.end}) is ${e.type}`;\nconsole.log(message);\nreturn [{ json: { message } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Mock notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors01"
+  }
+}

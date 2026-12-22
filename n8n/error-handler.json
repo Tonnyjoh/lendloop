@@ -1,0 +1,47 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop errors",
+  "active": false,
+  "nodes": [
+    {
+      "id": "lendloopErrors01-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "On error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "lendloopErrors01-1",
+      "position": [
+        240,
+        0
+      ],
+      "name": "Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const { workflow, execution } = $input.first().json;\n// Replace with a Slack or email alert. Failed runs also stay listed under Executions.\nconsole.log(`[LendLoop] ${workflow.name} failed at ${execution?.lastNodeExecuted}: ${execution?.error?.message}`);\nreturn $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "On error": {
+      "main": [
+        [
+          {
+            "node": "Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
