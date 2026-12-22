@@ -9,7 +9,7 @@ Next.js (App Router), Clerk, Convex, n8n, TypeScript.
 Needs Node 20.9+, Docker, a free Clerk application.
 
 1. `npm install`
-2. Clerk dashboard: activate the Convex integration (it creates the `convex` JWT template with `name` and `email`), then copy the keys.
+2. Clerk dashboard: activate the Convex integration, then under Sessions add `"name": "{{user.full_name}}"` and `"email": "{{user.primary_email_address}}"` to the session token claims (notifications need them). Copy the keys.
 3. `cp .env.example .env`, set `WEBHOOK_SECRET`. Put the two Clerk keys in `.env.local`.
 4. `npm run convex` (keep running), then in another terminal:
    ```sh

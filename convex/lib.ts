@@ -28,6 +28,6 @@ export type LoanEvent = "requested" | "approved" | "declined" | "returned";
 /** Records the change and notifies n8n after the transaction commits. */
 export async function recordChange(ctx: MutationCtx, loanId: Id<"loans">, type: LoanEvent) {
   const key = `${type}:${loanId}`;
-  await ctx.db.insert("events", { loanId, key, label: `Request ${type}` });
+  await ctx.db.insert("events", { loanId, key, label: type[0].toUpperCase() + type.slice(1) });
   await ctx.scheduler.runAfter(0, internal.notify.send, { loanId, type, attempt: 1 });
 }
